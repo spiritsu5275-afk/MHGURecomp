@@ -1,0 +1,57 @@
+name: Build Windows Expanded mhgurecomp.exe
+
+on:
+  push:
+    branches:
+      - custom-0.24.1-512-plugins
+  workflow_dispatch:
+
+jobs:
+  build-win:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            make
+            git
+            diffutils
+            curl
+            tar
+            xz
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-lld
+            mingw-w64-ucrt-x86_64-llvm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-libusb
+            mingw-w64-ucrt-x86_64-shaderc
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-vulkan-headers
+            mingw-w64-ucrt-x86_64-vulkan-loader
+            mingw-w64-ucrt-x86_64-vulkan-memory-allocator
+            mingw-w64-ucrt-x86_64-zstd
+            mingw-w64-ucrt-x86_64-zlib
+
+      - name: Build mhgurecomp.exe (0.24.1 + expanded limits)
+        run: |
+          make -j$(nproc) build/mhgurecomp.exe VERSION=0.24.1-p512 GAMELIB_ID=a7e36df1a3d8e41a
+          make test-cheats test-modlist test-sgsr2 test-driver-recovery GAMELIB_ID=a7e36df1a3d8e41a
+          ls -lh build/mhgurecomp.exe
+          sha256sum build/mhgurecomp.exe
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mhgurecomp-0.24.1-p512
+          path: build/mhgurecomp.exe

@@ -147,16 +147,16 @@ uint32_t dispatch_function_at(uint32_t addr, uint32_t *next) {
 // original, fnhook_call_original, is then interpreted). Each one takes a slot of the hook table too (MAX_HOOKS, shared
 // with the port's own hooks and plugins') and a code range (interp.c MAX_RANGES): both are kept larger than this.
 // Definitive Edition 5.0.0 alone runs 491 functions here.
-#define MAX_INTERP_FNS 1024
+#define MAX_INTERP_FNS 2048
 static uint32_t interp_fns[MAX_INTERP_FNS], interp_stubs;
 static volatile int n_interp_fns;
 static pthread_mutex_t interp_fn_lock = PTHREAD_MUTEX_INITIALIZER;
 
 // The tables below are looked up by address on hot paths (a hooked function's every call), through open-addressed
 // indexes of 4096 slots: this hash of the address, then the next slots until an empty one.
-#define ADDR_INDEX 4096
-static unsigned addr_hash(uint32_t addr) { return ((addr >> 2) * 2654435761u) >> 20; }
-_Static_assert(ADDR_INDEX == 1 << 12, "addr_hash keeps 12 bits");
+#define ADDR_INDEX 8192
+static unsigned addr_hash(uint32_t addr) { return ((addr >> 2) * 2654435761u) >> 19; }
+_Static_assert(ADDR_INDEX == 1 << 13, "addr_hash keeps 13 bits");
 
 // interp_fns by address (fnhook_call_original asks on every call of a hooked function's original). An entry taken back
 // (dispatch_interpret: no hook slot after all) leaves its slot, which then names an index past n_interp_fns or another
@@ -211,7 +211,7 @@ int dispatch_interpret(uint32_t entry, uint32_t end) {
 }
 
 // ---- the original first words of hooked entries (rt.h)
-#define MAX_KEPT 2048
+#define MAX_KEPT 4096
 static struct { uint32_t addr, w[2]; } kept[MAX_KEPT];
 static volatile int nkept;
 static pthread_mutex_t kept_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -241,7 +241,7 @@ bool fnhook_entry_word(uint32_t pc, uint32_t *w) {
 
 // ---- function hooks (rt.h)
 uint8_t g_fnhook[HLE_BASE >> 5];
-#define MAX_HOOKS 2048  // (the port's own ~150, plugins' and every interpreted function's stub: MAX_INTERP_FNS)
+#define MAX_HOOKS 4096  // (the port's own ~150, plugins' and every interpreted function's stub: MAX_INTERP_FNS)
 static struct { uint32_t addr, detour, outer; } hooks[MAX_HOOKS];  // outer: a host layer that runs before any other hook (fnhook_set_outer)
 static struct { uint32_t at, addr; bool original; } tramps[MAX_HOOKS];
 static int nhooks, ntramps;
